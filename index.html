@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <!-- UTF-8 encoding ensures accurate rendering of Sinhala Unicode text -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>වගා හානි දැනුම්දීමේ සහ වන්දි ඉල්ලීමේ ලිපි සැකසුම් පද්ධතිය</title>
+
+  <!-- Google Fonts for Sinhala & Latin typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Noto+Serif+Sinhala:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS for responsive UI layout -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- html2canvas & jsPDF for client-side A4 PDF export -->
+  <script
+    src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
+  ></script>
+  <script
+    src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
+  ></script>
+
+  <style>
+    :root {
+      --font-ui: 'Noto Sans Sinhala', 'Iskoola Pota', 'Nirmala UI', 'Inter', sans-serif;
+      --font-letter: 'Noto Serif Sinhala', 'Noto Sans Sinhala', 'Iskoola Pota', 'Nirmala UI', serif;
+    }
+
+    html,
+    body {
+      font-family: var(--font-ui);
+      background-color: #f6f8f5;
+      color: #1e293b;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    /* Responsive preview container preventing horizontal overflow */
+    .preview-viewport {
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 12px;
+      background: #e2e8f0;
+      border-radius: 14px;
+      box-sizing: border-box;
+    }
+
+    /* Dynamically scaled wrapper matching A4 aspect ratio (794px x 1123px at 96 DPI) */
+    .a4-scale-wrapper {
+      position: relative;
+      width: 794px;
+      height: 1123px;
+      flex-shrink: 0;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+      background: #ffffff;
+    }
+
+    /* Exact single-page A4 sheet (210mm x 297mm = 794px x 1123px) */
+    .a4-sheet {
+      width: 794px;
+      height: 1123px;
+      max-height: 1123px;
+      background-color: #ffffff;
+      color: #000000;
+      font-family: var(--font-letter);
+      padding: 32px 54px 28px 54px;
+      box-sizing: border-box;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      line-height: 1.4;
+      font-size: 13px;
+      transform-origin: top left;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: geometricPrecision;
+    }
+
+    .letter-sender {
+      line-height: 1.36;
+      font-size: 13px;
+      color: #000000;
+    }
+
+    .sender-address-block {
+      margin-top: 1px;
+      line-height: 1.34;
+    }
+
+    .sender-address-line {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .letter-date {
+      margin-top: 5px;
+      font-weight: 400;
+      color: #000000;
+    }
+
+    /* Clear vertical gap between sender block (including date) and recipient block */
+    .letter-recipient {
+      margin-top: 16px;
+      line-height: 1.38;
+      font-size: 13px;
+      color: #000000;
+    }
+
+    /* Clear vertical spacing between salutation and subject */
+    .letter-salutation {
+      margin-top: 11px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: #000000;
+    }
+
+    /* Crisp bottom border renders reliably in PDF/print without broken underline strokes */
+    .letter-subject {
+      display: inline-block;
+      margin-top: 0;
+      margin-bottom: 18px;
+      padding-bottom: 3px;
+      border-bottom: 1.5px solid #000000;
+      font-weight: 700;
+      font-size: 13.4px;
+      line-height: 1.42;
+      color: #000000;
+    }
+
+    .letter-paragraph {
+      margin-top: 0;
+      margin-bottom: 0;
+      text-align: justify;
+      line-height: 1.44;
+      font-size: 12.6px;
+      color: #000000;
+      font-weight: 400;
+    }
+
+    /* Bold crop damage phrase inside narrative paragraphs and recommendation */
+    .damage-bold {
+      font-weight: 700;
+      color: #000000;
+    }
+
+    /* Clear breathing room above and below the table between paragraphs */
+    .letter-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 18px;
+      margin-bottom: 18px;
+      font-size: 12px;
+      line-height: 1.44;
+    }
+
+    /* Generous cell padding prevents Sinhala diacritics/characters from touching borders in PDF/print */
+    .letter-table th,
+    .letter-table td {
+      border: 1px solid #1e293b;
+      padding: 7px 14px;
+      text-align: left;
+      vertical-align: middle;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .letter-table thead th {
+      background-color: #f1f5f9;
+      font-weight: 700;
+      color: #000000;
+    }
+
+    .letter-table tbody th {
+      width: 45%;
+      background-color: #ffffff;
+      font-weight: 400;
+      color: #000000;
+    }
+
+    .letter-table tbody td {
+      width: 55%;
+      font-weight: 400;
+      color: #000000;
+    }
+
+    .letter-closing-para {
+      margin-top: 0;
+      margin-bottom: 0;
+      text-align: justify;
+      line-height: 1.44;
+      font-size: 12.6px;
+      color: #000000;
+      font-weight: 400;
+    }
+
+    /* Extra spacing between closing paragraph and sign-off */
+    .letter-signoff {
+      margin-top: 18px;
+      font-size: 12.6px;
+      color: #000000;
+    }
+
+    /* Signature row: "මෙයට විශ්වාසී," -> dotted line -> "ගොවි මහතාගේ අත්සන" -> Name & NIC */
+    .signature-section {
+      margin-top: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      font-size: 12.4px;
+      line-height: 1.38;
+      color: #000000;
+    }
+
+    .sig-col-left {
+      width: 48%;
+      text-align: left;
+    }
+
+    .sig-farmer-dash {
+      border-bottom: 1px dotted #1e293b;
+      width: 215px;
+      height: 22px;
+      margin-bottom: 4px;
+    }
+
+    .sig-farmer-label {
+      font-size: 12.4px;
+      color: #000000;
+    }
+
+    .sig-col-right {
+      width: 46%;
+      text-align: center;
+    }
+
+    .sig-line-box {
+      border-top: 1px dotted #1e293b;
+      padding-top: 3px;
+      width: 215px;
+      color: #000000;
+    }
+
+    .sig-col-right .sig-line-box {
+      margin: 0 auto;
+      text-align: center;
+    }
+
+    .sig-farmer-details {
+      margin-top: 4px;
+      text-align: left;
+    }
+
+    /* Balanced spacing before society recommendation on single A4 page */
+    .recommendation-block {
+      margin-top: 22px;
+    }
+
+    .letter-divider {
+      border: none;
+      border-top: 1.5px solid #1e293b;
+      margin: 0 0 16px 0;
+    }
+
+    .recommendation-section {
+      font-size: 12.3px;
+      line-height: 1.42;
+      color: #000000;
+    }
+
+    /* Clear gap below bold divider and clear gap above recommendation paragraph */
+    .recommendation-title {
+      display: inline-block;
+      font-weight: 700;
+      font-size: 12.9px;
+      margin-top: 2px;
+      margin-bottom: 10px;
+      padding-bottom: 2px;
+      border-bottom: 1px solid #000000;
+      color: #000000;
+    }
+
+    .recommendation-text {
+      text-align: justify;
+      margin: 0;
+      font-weight: 400;
+      color: #000000;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    /* Ample vertical space for President / Secretary official stamp */
+    .recommendation-footer {
+      margin-top: 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      font-size: 12.4px;
+      color: #000000;
+    }
+
+    .rec-date-col {
+      width: 45%;
+    }
+
+    .rec-stamp-col {
+      width: 48%;
+      text-align: center;
+    }
+
+    .rec-stamp-line {
+      border-top: 1px dotted #1e293b;
+      width: 210px;
+      margin: 26px auto 3px auto;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    @media print {
+      html,
+      body {
+        width: 210mm;
+        height: 297mm;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        overflow: hidden !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      main,
+      .print-grid,
+      .print-col {
+        display: block !important;
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      .preview-viewport {
+        padding: 0 !important;
+        margin: 0 !important;
+        background: none !important;
+        overflow: visible !important;
+        display: block !important;
+        border-radius: 0 !important;
+      }
+
+      .a4-scale-wrapper {
+        width: 210mm !important;
+        height: 297mm !important;
+        box-shadow: none !important;
+        margin: 0 !important;
+      }
+
+      .a4-sheet {
+        transform: none !important;
+        width: 210mm !important;
+        height: 297mm !important;
+        max-height: 297mm !important;
+        margin: 0 !important;
+        padding: 10mm 15mm 9mm 15mm !important;
+        box-shadow: none !important;
+        border: none !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Banner -->
+  <header class="no-print bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-900 text-white shadow-lg border-b-4 border-amber-400">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div class="flex items-start gap-3.5">
+        <div class="bg-amber-400/20 border border-amber-300/40 p-3 rounded-2xl shrink-0 mt-0.5">
+          <svg class="w-8 h-8 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M12 21V9m0 0c0-3.5-3-6-6-6 0 3.5 2.5 6 6 6zm0 0c0-3.5 3-6 6-6 0 3.5-2.5 6-6 6zm0 5c0-3-2.5-5-5-5 0 3 2 5 5 5zm0 0c0-3 2.5-5 5-5 0 3-2 5-5 5z"
+            />
+          </svg>
+        </div>
+        <div>
+          <span class="inline-block text-xs font-semibold tracking-wider uppercase bg-emerald-700/80 text-amber-200 px-3 py-1 rounded-full mb-2 border border-emerald-500/40">
+            <span id="header-org-badge">සුහද එක්සත් ගොවි සංවිධානය</span> • මැදිරිගිරිය
+          </span>
+          <h1 class="text-xl sm:text-2xl lg:text-3xl font-bold leading-snug text-white">
+            වගා හානි දැනුම්දීමේ සහ වන්දි ඉල්ලීමේ ලිපි සැකසුම් පද්ධතිය
+          </h1>
+          <p class="mt-2 text-sm sm:text-base text-emerald-100 max-w-3xl leading-relaxed">
+            <span id="header-org-desc">සුහද එක්සත් ගොවි සංවිධානය</span> හරහා ගොවි නියාමක මහතා වෙත යොමු කළ යුතු නිල වගා හානි දැනුම්දීමේ ලිපිය, A4 තනි පිටු PDF ලේඛනයක් ලෙස සකස් කර බාගත කරගන්න.
+          </p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Status Banner -->
+  <div
+    id="toast-container"
+    role="status"
+    aria-live="polite"
+    class="no-print fixed bottom-5 right-5 left-5 sm:left-auto z-50 hidden max-w-md sm:w-full bg-emerald-950 text-white px-4 py-3.5 rounded-xl shadow-2xl border border-emerald-600 flex items-center gap-3"
+  >
+    <svg class="w-6 h-6 text-amber-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+    <div id="toast-message" class="text-sm font-medium leading-snug"></div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <div class="print-grid grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+      <!-- Left Column: Input Form -->
+      <section class="no-print lg:col-span-5 bg-white rounded-2xl shadow-md border border-emerald-100 p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
+          <div>
+            <h2 class="text-lg font-bold text-emerald-950 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+              ගොවි මහතාගේ තොරතුරු ඇතුළත් කරන්න
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">ටයිප් කරන විට ලිපියේ පෙරදසුන සජීවීව යාවත්කාලීන වේ.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              id="btn-sample"
+              class="text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 px-3 py-1.5 rounded-lg transition cursor-pointer"
+            >
+              නියැදි දත්ත පුරවන්න
+            </button>
+            <button
+              type="button"
+              id="btn-clear"
+              class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition cursor-pointer"
+            >
+              හිස් කරන්න
+            </button>
+          </div>
+        </div>
+
+        <form id="claim-form" class="space-y-4" onsubmit="return false;">
+          <!-- Dropdown: Farmer Organization -->
+          <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5">
+            <label for="input-org" class="block text-sm font-bold text-emerald-950 mb-1.5">
+              ගොවි සංවිධානය <span class="text-red-500">*</span>
+            </label>
+            <div class="relative">
+              <select
+                id="input-org"
+                class="w-full appearance-none rounded-xl border border-emerald-400 bg-white px-3.5 py-2.5 pr-10 text-sm font-semibold text-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none transition cursor-pointer"
+              >
+                <option value="සුහද එක්සත් ගොවි සංවිධානය" selected>සුහද එක්සත් ගොවි සංවිධානය</option>
+                <option value="අරුණළු ගොවි සංවිධානය">අරුණළු ගොවි සංවිධානය</option>
+              </select>
+              <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-emerald-800">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dropdown: Crop Damage Type -->
+          <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5">
+            <label for="input-damage-type" class="block text-sm font-bold text-emerald-950 mb-1.5">
+              වගා හානියේ ස්වභාවය <span class="text-red-500">*</span>
+            </label>
+            <div class="relative">
+              <select
+                id="input-damage-type"
+                class="w-full appearance-none rounded-xl border border-emerald-400 bg-white px-3.5 py-2.5 pr-10 text-sm font-semibold text-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none transition cursor-pointer"
+              >
+                <option value="partial" selected>අර්ධ වගා හානිය</option>
+                <option value="full">පූර්ණ වගා හානිය</option>
+              </select>
+              <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-emerald-800">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Farmer's Name -->
+          <div>
+            <label for="input-name" class="block text-sm font-semibold text-slate-700 mb-1">
+              ගොවි මහතාගේ නම <span class="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              id="input-name"
+              placeholder="උදා: S. වික්ටර්"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
+            />
+          </div>
+
+          <!-- NIC Number -->
+          <div>
+            <label for="input-nic" class="block text-sm font-semibold text-slate-700 mb-1">
+              ජාතික හැඳුනුම්පත් අංකය <span class="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              id="input-nic"
+              placeholder="උදා: 590652270V"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
+            />
+          </div>
+
+          <!-- Address -->
+          <div>
+            <label for="input-address" class="block text-sm font-semibold text-slate-700 mb-1">
+              ලිපිනය <span class="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              id="input-address"
+              placeholder="උදා: 767, 8/ඇල, දියසෙන්පුර"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
+            />
+          </div>
+
+          <!-- Phone & GN Division -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="input-phone" class="block text-sm font-semibold text-slate-700 mb-1">
+                දුරකථන අංකය <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="tel"
+                id="input-phone"
+                placeholder="උදා: 0715815133"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
+              />
+            </div>
+
+            <div>
+              <label for="input-gn" class="block text-sm font-semibold text-slate-700 mb-1">
+                ග්‍රාම සේවා වසම <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="input-gn"
+                placeholder="උදා: අංක 88"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
+              />
+            </div>
+          </div>
+
+          <!-- Yaya & Paddy Field Number -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="input-yaya" class="block text-sm font-semibold text-slate-700 mb-1">
+                කුඹුරු අයත් කොටස (යාය) <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="input-yaya"
+                placeholder="උදා: 14 යාය"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
+              />
+            </div>
+
+            <div>
+              <label for="input-field-no" class="block text-sm font-semibold text-slate-700 mb-1">
+                කුඹුරු අංකය <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="input-field-no"
+                placeholder="උදා: 762"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
+              />
+            </div>
+          </div>
+
+          <!-- Cultivated Extent & Editable Date -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="input-extent" class="block text-sm font-semibold text-slate-700 mb-1">
+                වගා කරන ලද කුඹුරු ප්‍රමාණය <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="input-extent"
+                placeholder="උදා: අක්කර 4"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
+              />
+            </div>
+
+            <div>
+              <label for="input-date" class="block text-sm font-semibold text-slate-700 mb-1">
+                දිනය <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="input-date"
+                aria-label="දිනය"
+                autocomplete="off"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
+              />
+            </div>
+          </div>
+
+          <!-- PDF & Print Actions -->
+          <div class="pt-4 space-y-3 border-t border-slate-100">
+            <button
+              type="button"
+              id="btn-download-pdf"
+              class="w-full flex items-center justify-center gap-2.5 bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white font-bold text-sm sm:text-base py-3.5 px-5 rounded-xl shadow-lg shadow-emerald-700/25 transition cursor-pointer"
+            >
+              <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+              </svg>
+              <span>Download A4 PDF</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-print"
+              class="w-full flex items-center justify-center gap-2 bg-amber-50 hover:bg-amber-100 text-emerald-950 font-bold text-sm py-3 px-4 rounded-xl border border-amber-300 transition cursor-pointer"
+            >
+              <svg class="w-4 h-4 text-emerald-800 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
+                />
+              </svg>
+              <span>Print / Save as PDF</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Right Column: Live Single-Page A4 Preview -->
+      <section class="print-col lg:col-span-7 flex flex-col">
+        <div class="no-print flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold">A4</span>
+            <h2 class="text-base font-bold text-slate-800">නිල ලිපියේ සජීවී පෙරදසුන (Live A4 Preview)</h2>
+          </div>
+          <span class="text-xs font-medium text-slate-500 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+            A4 (210mm × 297mm) • තනි පිටුව
+          </span>
+        </div>
+
+        <div id="preview-viewport" class="preview-viewport">
+          <div id="a4-scale-wrapper" class="a4-scale-wrapper">
+            <article id="letter-a4-document" class="a4-sheet">
+              <div>
+                <!-- Sender & Date Block -->
+                <div class="letter-sender">
+                  <div><span id="prev-sender-name">S. වික්ටර්</span>,</div>
+                  <div class="sender-address-block">
+                    <div id="prev-sender-address-line1" class="sender-address-line">767, 8/ඇල,</div>
+                    <div id="prev-sender-address-line2" class="sender-address-line">දියසෙන්පුර.</div>
+                  </div>
+                  <div>දුරකථන අංකය: <span id="prev-sender-phone">0715815133</span></div>
+                  <div class="letter-date">දිනය: <span id="prev-date"></span></div>
+                </div>
+
+                <!-- Recipient Block -->
+                <div class="letter-recipient">
+                  <div><span id="prev-rec-org">සුහද එක්සත් ගොවි සංවිධානය</span> මගින්,</div>
+                  <div>ගොවි නියාමක මහතා (සරත් මහතා),</div>
+                  <div>ගොවිජන සේවා මධ්‍යස්ථානය,</div>
+                  <div>මැදිරිගිරිය.</div>
+                </div>
+
+                <!-- Salutation -->
+                <div class="letter-salutation">මහත්මයාණෙනි,</div>
+
+                <!-- Dynamic Subject -->
+                <h2 class="letter-subject">
+                  <span>2026 මහ කන්නයේ</span> <span>අධික වර්ෂාව සහ ගංවතුර</span> හේතුවෙන් සිදු වූ <span id="prev-subject-damage">අර්ධ වගා හානිය</span> දැනුම් දීම සහ වන්දි ඉල්ලීම
+                </h2>
+
+                <!-- Intro Paragraph (damage phrase bolded via <strong>) -->
+                <p class="letter-paragraph">
+                  <span id="prev-para-gn">අංක 88</span> ග්‍රාම සේවා වසමට අයත් <span id="prev-para-org">සුහද එක්සත් ගොවි සංවිධානය</span>ේ සාමාජිකයෙකු වන මා විසින් <span>2026 මහ කන්නයේ</span> වගා කරන ලද කුඹුරු ඉඩමට පසුගිය දිනවල පැවති <span>අධික වර්ෂාව සහ ගංවතුර</span> තත්ත්වය හේතුවෙන් <strong id="prev-para-damage" class="damage-bold">අර්ධ වගා හානියක්</strong> සිදුවී ඇති බව මෙයින් කාරුණිකව දැනුම් දෙමි.
+                </p>
+
+                <!-- Details Table (damage phrase kept as plain text) -->
+                <table class="letter-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">විස්තරය</th>
+                      <th scope="col">තොරතුරු</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">ගොවි මහතාගේ නම</th>
+                      <td id="prev-table-name">S. වික්ටර්</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">ජාතික හැඳුනුම්පත් අංකය</th>
+                      <td id="prev-table-nic">590652270V</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">ලිපිනය සහ දුරකථන අංකය</th>
+                      <td>
+                        <span id="prev-table-address">767, 8/ඇල, දියසෙන්පුර</span> (<span id="prev-table-phone">0715815133</span>)
+                      </td>
+                    </tr>
+                    <tr>
+                      <th scope="row">ග්‍රාම සේවා වසම</th>
+                      <td id="prev-table-gn">අංක 88</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">ගොවි සංවිධානය</th>
+                      <td id="prev-table-org">සුහද එක්සත් ගොවි සංවිධානය</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">කුඹුරු අයත් කොටස (යාය) සහ අංකය</th>
+                      <td>
+                        <span id="prev-table-yaya">14 යාය</span> / කුඹුරු අංක <span id="prev-table-field">762</span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <th scope="row">වගා කරන ලද කුඹුරු ප්‍රමාණය (2026 මහ කන්නය)</th>
+                      <td id="prev-table-extent">අක්කර 4</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">හානියේ ස්වභාවය සහ හේතුව</th>
+                      <td><span id="prev-table-damage">අර්ධ වගා හානියක්</span> (අධික වර්ෂාව සහ ගංවතුර නිසා)</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <!-- Closing Paragraph -->
+                <p class="letter-closing-para">
+                  ඉහත සඳහන් තොරතුරු සත්‍ය හා නිවැරදි බවට සහතික කරන අතර, ස්ථානීය පරීක්ෂාවක් සිදු කර <span>2026 මහ කන්නයේ</span> මා හට සිදුවී ඇති මෙම වගා හානිය වෙනුවෙන් සාධාරණයක් ඉටු කර නියමිත වගා හානි වන්දි මුදල ලබා දීමට කාරුණිකව කටයුතු කරන මෙන් ගෞරවයෙන් ඉල්ලා සිටිමි.
+                </p>
+
+                <!-- Sign-off -->
+                <div class="letter-signoff">මෙයට විශ්වාසී,</div>
+
+                <!-- Signature Row -->
+                <div class="signature-section">
+                  <div class="sig-col-left">
+                    <div class="sig-farmer-dash" aria-hidden="true"></div>
+                    <div class="sig-farmer-label">ගොවි මහතාගේ අත්සන</div>
+                    <div class="sig-farmer-details">
+                      <div id="prev-sig-name">S. වික්ටර්</div>
+                      <div>ජා.හැ.අංකය: <span id="prev-sig-nic">590652270V</span></div>
+                    </div>
+                  </div>
+                  <div class="sig-col-right">
+                    <div class="sig-line-box">කෙත් ඇල නියෝජිතගේ අත්සන</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Recommendation Block -->
+              <div class="recommendation-block">
+                <hr class="letter-divider" />
+                <div class="recommendation-section">
+                  <div class="recommendation-title"><span id="prev-rec-title-org">සුහද එක්සත් ගොවි සංවිධානය</span>ේ නිර්දේශය:</div>
+                  <p class="recommendation-text">
+                    ඉහත සඳහන් <span id="prev-rec-name">S. වික්ටර්</span> මහතා අප ගොවි සංවිධානයේ සාමාජිකයෙකු බවත්, <span>2026 මහ කන්නයේ</span> ඔහුගේ <span id="prev-rec-extent">අක්කර 4</span>ක කුඹුරු ඉඩමට <span>අධික වර්ෂාව සහ ගංවතුර</span> හේතුවෙන් <strong id="prev-rec-damage" class="damage-bold">අර්ධ වගා හානියක්</strong> සිදුවී ඇති බවත් තහවුරු කර ගොවි නියාමක මහතා වෙත ඉදිරිපත් කරමි.
+                  </p>
+                  <div class="recommendation-footer">
+                    <div class="rec-date-col">දිනය: ..............................</div>
+                    <div class="rec-stamp-col">
+                      <div class="rec-stamp-line"></div>
+                      <div>සභාපති / ලේකම් (නිල මුද්‍රාව)</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      // A4 dimensions at 96 DPI (210mm x 297mm)
+      const A4_WIDTH_PX = 794;
+      const A4_HEIGHT_PX = 1123;
+
+      /**
+       * Returns today's local date formatted as YYYY.MM.DD.
+       */
+      function getTodayFormatted() {
+        const now = new Date();
+        const year = String(now.getFullYear());
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        return `${year}.${month}.${day}`;
+      }
+
+      const EXAMPLE_DEFAULTS = {
+        org: 'සුහද එක්සත් ගොවි සංවිධානය',
+        damageType: 'partial',
+        name: 'S. වික්ටර්',
+        nic: '590652270V',
+        address: '767, 8/ඇල, දියසෙන්පුර',
+        phone: '0715815133',
+        gn: 'අංක 88',
+        yaya: '14 යාය',
+        fieldNo: '762',
+        extent: 'අක්කර 4'
+      };
+
+      const inputs = {
+        org: document.getElementById('input-org'),
+        damageType: document.getElementById('input-damage-type'),
+        name: document.getElementById('input-name'),
+        nic: document.getElementById('input-nic'),
+        address: document.getElementById('input-address'),
+        phone: document.getElementById('input-phone'),
+        gn: document.getElementById('input-gn'),
+        yaya: document.getElementById('input-yaya'),
+        fieldNo: document.getElementById('input-field-no'),
+        extent: document.getElementById('input-extent'),
+        date: document.getElementById('input-date')
+      };
+
+      const preview = {
+        headerOrgBadge: document.getElementById('header-org-badge'),
+        headerOrgDesc: document.getElementById('header-org-desc'),
+        senderName: document.getElementById('prev-sender-name'),
+        senderAddressLine1: document.getElementById('prev-sender-address-line1'),
+        senderAddressLine2: document.getElementById('prev-sender-address-line2'),
+        senderPhone: document.getElementById('prev-sender-phone'),
+        date: document.getElementById('prev-date'),
+        recOrg: document.getElementById('prev-rec-org'),
+        subjectDamage: document.getElementById('prev-subject-damage'),
+        paraGn: document.getElementById('prev-para-gn'),
+        paraOrg: document.getElementById('prev-para-org'),
+        paraDamage: document.getElementById('prev-para-damage'),
+        tableName: document.getElementById('prev-table-name'),
+        tableNic: document.getElementById('prev-table-nic'),
+        tableAddress: document.getElementById('prev-table-address'),
+        tablePhone: document.getElementById('prev-table-phone'),
+        tableGn: document.getElementById('prev-table-gn'),
+        tableOrg: document.getElementById('prev-table-org'),
+        tableYaya: document.getElementById('prev-table-yaya'),
+        tableField: document.getElementById('prev-table-field'),
+        tableExtent: document.getElementById('prev-table-extent'),
+        tableDamage: document.getElementById('prev-table-damage'),
+        sigName: document.getElementById('prev-sig-name'),
+        sigNic: document.getElementById('prev-sig-nic'),
+        recTitleOrg: document.getElementById('prev-rec-title-org'),
+        recName: document.getElementById('prev-rec-name'),
+        recExtent: document.getElementById('prev-rec-extent'),
+        recDamage: document.getElementById('prev-rec-damage')
+      };
+
+      let toastTimer = null;
+
+      /**
+       * Displays a non-blocking status notification banner instead of alert().
+       */
+      function showToast(message) {
+        try {
+          const container = document.getElementById('toast-container');
+          const textEl = document.getElementById('toast-message');
+          if (!container || !textEl) return;
+          textEl.textContent = message;
+          container.classList.remove('hidden');
+          if (toastTimer) clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => {
+            container.classList.add('hidden');
+          }, 4500);
+        } catch (err) {
+          console.warn('Toast display error:', err);
+        }
+      }
+
+      /**
+       * Returns Sinhala phrasing for the selected damage category.
+       */
+      function getDamagePhrases() {
+        const isFull = inputs.damageType && inputs.damageType.value === 'full';
+        return {
+          noun: isFull ? 'පූර්ණ වගා හානිය' : 'අර්ධ වගා හානිය',
+          indefinite: isFull ? 'පූර්ණ වගා හානියක්' : 'අර්ධ වගා හානියක්'
+        };
+      }
+
+      /**
+       * Shortens a farmer's name for the signature line so long names/surnames
+       * don't overflow (e.g., "S. වික්ටර් සොන්නාදර" -> "S. වික්ටර්").
+       */
+      function formatSignatureName(rawName) {
+        const clean = (rawName || '').trim();
+        if (!clean) return EXAMPLE_DEFAULTS.name;
+
+        const parts = clean.split(/\s+/).filter(Boolean);
+        if (parts.length <= 1) return parts[0];
+
+        const first = parts[0];
+        const isInitial =
+          /^[A-Za-z]\.?$/.test(first) ||
+          /^[අ-ෆ]{1,2}\.?$/u.test(first) ||
+          first.length <= 2;
+
+        if (isInitial && parts.length >= 2) {
+          return `${first} ${parts[1]}`;
+        }
+
+        return first;
+      }
+
+      /**
+       * Normalizes Grama Niladhari division labels to "අංක <value>".
+       */
+      function formatGnDivision(rawGn) {
+        const clean = (rawGn || '').trim();
+        if (!clean) return 'අංක 88';
+        const stripped = clean
+          .replace(/^අංක(?:ය|ය:)?\s*/u, '')
+          .replace(/^අං\.?\s*/u, '')
+          .trim();
+        return stripped ? `අංක ${stripped}` : 'අංක 88';
+      }
+
+      /**
+       * Splits sender address into two balanced lines for the top sender block.
+       */
+      function splitSenderAddress(rawAddr) {
+        const clean = (rawAddr || '').trim().replace(/\.+$/u, '');
+        if (!clean) {
+          return {
+            line1: '767, 8/ඇල,',
+            line2: 'දියසෙන්පුර.'
+          };
+        }
+
+        const parts = clean
+          .split(',')
+          .map((p) => p.trim())
+          .filter(Boolean);
+
+        if (parts.length >= 2) {
+          const lastPart = parts.pop();
+          return {
+            line1: `${parts.join(', ')},`,
+            line2: `${lastPart}.`
+          };
+        }
+
+        const words = clean.split(/\s+/).filter(Boolean);
+        if (words.length >= 2) {
+          const lastWord = words.pop();
+          return {
+            line1: `${words.join(' ')},`,
+            line2: `${lastWord}.`
+          };
+        }
+
+        return {
+          line1: `${clean},`,
+          line2: ''
+        };
+      }
+
+      /**
+       * Automatically tightens vertical spacing and typography slightly if content
+       * ever exceeds A4_HEIGHT_PX so the letter always stays on a single A4 page.
+       */
+      function fitSinglePageA4() {
+        const sheet = document.getElementById('letter-a4-document');
+        if (!sheet) return;
+
+        sheet.style.padding = '';
+        sheet.style.fontSize = '';
+        sheet.style.lineHeight = '';
+
+        const recipient = sheet.querySelector('.letter-recipient');
+        const table = sheet.querySelector('.letter-table');
+        const divider = sheet.querySelector('.letter-divider');
+        const recTitle = sheet.querySelector('.recommendation-title');
+        const signoff = sheet.querySelector('.letter-signoff');
+        const sigSection = sheet.querySelector('.signature-section');
+        const recBlock = sheet.querySelector('.recommendation-block');
+        const recFooter = sheet.querySelector('.recommendation-footer');
+        const cells = sheet.querySelectorAll('.letter-table th, .letter-table td');
+
+        if (recipient) recipient.style.marginTop = '';
+        if (table) table.style.marginTop = '';
+        if (table) table.style.marginBottom = '';
+        if (divider) divider.style.marginBottom = '';
+        if (recTitle) recTitle.style.marginTop = '';
+        if (recTitle) recTitle.style.marginBottom = '';
+        if (signoff) signoff.style.marginTop = '';
+        if (sigSection) sigSection.style.marginTop = '';
+        if (recBlock) recBlock.style.marginTop = '';
+        if (recFooter) recFooter.style.marginTop = '';
+        cells.forEach((cell) => {
+          cell.style.paddingTop = '';
+          cell.style.paddingBottom = '';
+        });
+
+        let attempts = 0;
+        let currentFont = 13;
+        let currentLine = 1.4;
+        let recipientMarginTop = 16;
+        let cellPadY = 7;
+        let tableMarginTop = 18;
+        let tableMarginBottom = 18;
+        let dividerMarginBottom = 16;
+        let recTitleMarginTop = 2;
+        let recTitleMarginBottom = 10;
+        let signoffMarginTop = 18;
+        let sigMarginTop = 6;
+        let recBlockMarginTop = 22;
+        let recMarginTop = 32;
+
+        while (sheet.scrollHeight > A4_HEIGHT_PX && attempts < 14) {
+          attempts += 1;
+          currentFont = Math.max(11.3, +(currentFont - 0.12).toFixed(2));
+          currentLine = Math.max(1.28, +(currentLine - 0.01).toFixed(2));
+          recipientMarginTop = Math.max(10, recipientMarginTop - 0.5);
+          cellPadY = Math.max(5, +(cellPadY - 0.2).toFixed(2));
+          tableMarginTop = Math.max(10, tableMarginTop - 0.7);
+          tableMarginBottom = Math.max(10, tableMarginBottom - 0.7);
+          dividerMarginBottom = Math.max(10, dividerMarginBottom - 0.5);
+          recTitleMarginTop = Math.max(2, recTitleMarginTop - 0.2);
+          recTitleMarginBottom = Math.max(5, recTitleMarginBottom - 0.4);
+          signoffMarginTop = Math.max(11, signoffMarginTop - 0.6);
+          sigMarginTop = Math.max(4, sigMarginTop - 0.3);
+          recBlockMarginTop = Math.max(10, recBlockMarginTop - 1.0);
+          recMarginTop = Math.max(20, recMarginTop - 1.0);
+
+          sheet.style.fontSize = `${currentFont}px`;
+          sheet.style.lineHeight = `${currentLine}`;
+          if (recipient) recipient.style.marginTop = `${recipientMarginTop}px`;
+          if (table) {
+            table.style.marginTop = `${tableMarginTop}px`;
+            table.style.marginBottom = `${tableMarginBottom}px`;
+          }
+          if (divider) divider.style.marginBottom = `${dividerMarginBottom}px`;
+          if (recTitle) {
+            recTitle.style.marginTop = `${recTitleMarginTop}px`;
+            recTitle.style.marginBottom = `${recTitleMarginBottom}px`;
+          }
+          if (signoff) signoff.style.marginTop = `${signoffMarginTop}px`;
+          if (sigSection) sigSection.style.marginTop = `${sigMarginTop}px`;
+          if (recBlock) recBlock.style.marginTop = `${recBlockMarginTop}px`;
+          if (recFooter) recFooter.style.marginTop = `${recMarginTop}px`;
+          cells.forEach((cell) => {
+            cell.style.paddingTop = `${cellPadY}px`;
+            cell.style.paddingBottom = `${cellPadY}px`;
+          });
+        }
+      }
+
+      /**
+       * Synchronizes all form values with the A4 letter preview and fits to 1 page.
+       */
+      function updateLetterPreview() {
+        try {
+          const orgVal = (inputs.org && inputs.org.value) || EXAMPLE_DEFAULTS.org;
+          const damage = getDamagePhrases();
+          const dateVal = inputs.date.value.trim();
+
+          const nameVal = inputs.name.value.trim() || EXAMPLE_DEFAULTS.name;
+          const sigNameVal = formatSignatureName(nameVal);
+          const nicVal = inputs.nic.value.trim() || EXAMPLE_DEFAULTS.nic;
+          const rawAddrInput = inputs.address.value.trim();
+          const addrVal = rawAddrInput || EXAMPLE_DEFAULTS.address;
+          const senderAddrLines = splitSenderAddress(rawAddrInput);
+          const phoneVal = inputs.phone.value.trim() || EXAMPLE_DEFAULTS.phone;
+          const gnVal = formatGnDivision(inputs.gn.value);
+          const yayaVal = inputs.yaya.value.trim() || EXAMPLE_DEFAULTS.yaya;
+          const fieldVal = inputs.fieldNo.value.trim() || EXAMPLE_DEFAULTS.fieldNo;
+          const extentVal = inputs.extent.value.trim() || EXAMPLE_DEFAULTS.extent;
+
+          preview.headerOrgBadge.textContent = orgVal;
+          preview.headerOrgDesc.textContent = orgVal;
+
+          preview.senderName.textContent = nameVal;
+          preview.senderAddressLine1.textContent = senderAddrLines.line1;
+          preview.senderAddressLine2.textContent = senderAddrLines.line2;
+          preview.senderAddressLine2.style.display = senderAddrLines.line2 ? 'block' : 'none';
+          preview.senderPhone.textContent = phoneVal;
+          preview.date.textContent = dateVal;
+
+          preview.recOrg.textContent = orgVal;
+          preview.subjectDamage.textContent = damage.noun;
+
+          preview.paraGn.textContent = gnVal;
+          preview.paraOrg.textContent = orgVal;
+          preview.paraDamage.textContent = damage.indefinite;
+
+          preview.tableName.textContent = nameVal;
+          preview.tableNic.textContent = nicVal;
+          preview.tableAddress.textContent = addrVal;
+          preview.tablePhone.textContent = phoneVal;
+          preview.tableGn.textContent = gnVal;
+          preview.tableOrg.textContent = orgVal;
+          preview.tableYaya.textContent = yayaVal;
+          preview.tableField.textContent = fieldVal;
+          preview.tableExtent.textContent = extentVal;
+          preview.tableDamage.textContent = damage.indefinite;
+
+          preview.sigName.textContent = sigNameVal;
+          preview.sigNic.textContent = nicVal;
+
+          preview.recTitleOrg.textContent = orgVal;
+          preview.recName.textContent = nameVal;
+          preview.recExtent.textContent = extentVal;
+          preview.recDamage.textContent = damage.indefinite;
+
+          fitSinglePageA4();
+        } catch (err) {
+          console.error('Failed to update live preview:', err);
+        }
+      }
+
+      /**
+       * Scales the A4 preview sheet proportionally to fit any viewport width cleanly.
+       */
+      function scaleA4Preview() {
+        try {
+          const viewport = document.getElementById('preview-viewport');
+          const wrapper = document.getElementById('a4-scale-wrapper');
+          const sheet = document.getElementById('letter-a4-document');
+          if (!viewport || !wrapper || !sheet) return;
+
+          const style = window.getComputedStyle(viewport);
+          const padX = parseFloat(style.paddingLeft || '12') + parseFloat(style.paddingRight || '12');
+          const availableWidth = Math.max(260, viewport.clientWidth - padX);
+          const scale = Math.min(1, availableWidth / A4_WIDTH_PX);
+
+          sheet.style.transform = `scale(${scale})`;
+          sheet.style.transformOrigin = 'top left';
+
+          wrapper.style.width = `${Math.round(A4_WIDTH_PX * scale)}px`;
+          wrapper.style.height = `${Math.round(A4_HEIGHT_PX * scale)}px`;
+        } catch (err) {
+          console.error('Failed to scale A4 preview:', err);
+        }
+      }
+
+      function withTimeout(promise, ms, label) {
+        return Promise.race([
+          promise,
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)
+          )
+        ]);
+      }
+
+      Object.values(inputs).forEach((el) => {
+        if (!el) return;
+        el.addEventListener('input', updateLetterPreview);
+        el.addEventListener('change', updateLetterPreview);
+      });
+
+      document.getElementById('btn-sample').addEventListener('click', () => {
+        inputs.org.value = EXAMPLE_DEFAULTS.org;
+        inputs.damageType.value = EXAMPLE_DEFAULTS.damageType;
+        inputs.name.value = EXAMPLE_DEFAULTS.name;
+        inputs.nic.value = EXAMPLE_DEFAULTS.nic;
+        inputs.address.value = EXAMPLE_DEFAULTS.address;
+        inputs.phone.value = EXAMPLE_DEFAULTS.phone;
+        inputs.gn.value = EXAMPLE_DEFAULTS.gn;
+        inputs.yaya.value = EXAMPLE_DEFAULTS.yaya;
+        inputs.fieldNo.value = EXAMPLE_DEFAULTS.fieldNo;
+        inputs.extent.value = EXAMPLE_DEFAULTS.extent;
+        inputs.date.value = getTodayFormatted();
+        updateLetterPreview();
+        scaleA4Preview();
+        showToast('නියැදි දත්ත සාර්ථකව පුරවන ලදී.');
+      });
+
+      document.getElementById('btn-clear').addEventListener('click', () => {
+        inputs.org.value = EXAMPLE_DEFAULTS.org;
+        inputs.damageType.value = 'partial';
+        inputs.name.value = '';
+        inputs.nic.value = '';
+        inputs.address.value = '';
+        inputs.phone.value = '';
+        inputs.gn.value = '';
+        inputs.yaya.value = '';
+        inputs.fieldNo.value = '';
+        inputs.extent.value = '';
+        inputs.date.value = getTodayFormatted();
+        updateLetterPreview();
+        showToast('සියලු ආදාන කොටස් හිස් කර, අද දිනය ඇතුළත් කරන ලදී.');
+      });
+
+      document.getElementById('btn-download-pdf').addEventListener('click', async () => {
+        const btn = document.getElementById('btn-download-pdf');
+        const originalHTML = btn.innerHTML;
+        let cloneContainer = null;
+
+        try {
+          btn.disabled = true;
+          btn.innerHTML = `
+            <svg class="animate-spin w-5 h-5 text-white shrink-0" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+            </svg>
+            <span>PDF සකසමින් පවතී...</span>
+          `;
+
+          fitSinglePageA4();
+
+          if (document.fonts && document.fonts.ready) {
+            try {
+              await withTimeout(document.fonts.ready, 1800, 'Sinhala fonts');
+            } catch (_) {
+              // Proceed with loaded or fallback fonts without hanging
+            }
+          }
+
+          const jsPDFConstructor =
+            window.jspdf && window.jspdf.jsPDF
+              ? window.jspdf.jsPDF
+              : window.jsPDF;
+
+          if (typeof html2canvas === 'undefined' || typeof jsPDFConstructor === 'undefined') {
+            showToast('මුද්‍රණ තිරයේ "Save as PDF" තෝරා A4 තනි පිටුව සුරකින්න.');
+            window.print();
+            return;
+          }
+
+          const originalSheet = document.getElementById('letter-a4-document');
+          cloneContainer = document.createElement('div');
+          cloneContainer.style.position = 'fixed';
+          cloneContainer.style.left = '-9999px';
+          cloneContainer.style.top = '0';
+          cloneContainer.style.width = `${A4_WIDTH_PX}px`;
+          cloneContainer.style.height = `${A4_HEIGHT_PX}px`;
+          cloneContainer.style.overflow = 'hidden';
+          cloneContainer.style.backgroundColor = '#ffffff';
+          cloneContainer.style.zIndex = '-1';
+
+          const clonedSheet = originalSheet.cloneNode(true);
+          clonedSheet.style.transform = 'none';
+          clonedSheet.style.width = `${A4_WIDTH_PX}px`;
+          clonedSheet.style.height = `${A4_HEIGHT_PX}px`;
+          clonedSheet.style.maxHeight = `${A4_HEIGHT_PX}px`;
+          clonedSheet.style.margin = '0';
+          clonedSheet.style.boxShadow = 'none';
+          clonedSheet.style.fontFamily = "'Noto Serif Sinhala', 'Noto Sans Sinhala', 'Iskoola Pota', 'Nirmala UI', serif";
+          cloneContainer.appendChild(clonedSheet);
+          document.body.appendChild(cloneContainer);
+
+          const canvas = await withTimeout(
+            html2canvas(clonedSheet, {
+              scale: 2.5,
+              useCORS: true,
+              allowTaint: true,
+              logging: false,
+              backgroundColor: '#ffffff',
+              width: A4_WIDTH_PX,
+              height: A4_HEIGHT_PX,
+              windowWidth: A4_WIDTH_PX,
+              windowHeight: A4_HEIGHT_PX,
+              scrollX: 0,
+              scrollY: 0
+            }),
+            5500,
+            'A4 PDF generation'
+          );
+
+          const imgData = canvas.toDataURL('image/png');
+          const pdf = new jsPDFConstructor({
+            orientation: 'portrait',
+            unit: 'mm',
+            format: 'a4',
+            compress: true
+          });
+
+          pdf.addImage(imgData, 'PNG', 0, 0, 210, 297);
+
+          const fileName = 'වගා_හානි_දැනුම්දීම_සහ_වන්දි_ඉල්ලීම.pdf';
+          const pdfBlob = pdf.output('blob');
+          const typedBlob = new Blob([pdfBlob], { type: 'application/pdf' });
+          const blobUrl = URL.createObjectURL(typedBlob);
+
+          const link = document.createElement('a');
+          link.href = blobUrl;
+          link.download = fileName;
+          link.type = 'application/pdf';
+          link.rel = 'noopener';
+          link.style.display = 'none';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+
+          if (window.self !== window.top) {
+            window.open(blobUrl, '_blank', 'noopener');
+          }
+
+          setTimeout(() => {
+            URL.revokeObjectURL(blobUrl);
+          }, 30000);
+
+          showToast('A4 PDF ලිපිය බාගත (Download) විය!');
+        } catch (error) {
+          console.warn('PDF export fallback triggered:', error);
+          showToast('මුද්‍රණ තිරයේ "Save as PDF" තෝරා A4 තනි පිටුව සුරකින්න.');
+          window.print();
+        } finally {
+          if (cloneContainer && cloneContainer.parentNode) {
+            cloneContainer.parentNode.removeChild(cloneContainer);
+          }
+          btn.disabled = false;
+          btn.innerHTML = originalHTML;
+        }
+      });
+
+      document.getElementById('btn-print').addEventListener('click', () => {
+        fitSinglePageA4();
+        showToast('මුද්‍රණ තිරයේ "Save as PDF" තෝරා A4 තනි පිටුව සුරකින්න.');
+        window.print();
+      });
+
+      function initApp() {
+        if (inputs.date && !inputs.date.value) {
+          inputs.date.value = getTodayFormatted();
+        }
+        updateLetterPreview();
+        scaleA4Preview();
+      }
+
+      window.addEventListener('load', initApp);
+      window.addEventListener('resize', scaleA4Preview);
+      window.addEventListener('orientationchange', () => {
+        setTimeout(scaleA4Preview, 150);
+      });
+
+      initApp();
+    })();
+  </script>
+</body>
+</html>
